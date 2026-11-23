@@ -46,6 +46,7 @@ Let's take a look at this new dataset
 knitr::kable(head(pizza))
 ```
 
+I am going to scale the data so that each variable is on the same scale. This is important because the variables are measured in different units (e.g., grams, calories, etc.) and we want to make sure that no one variable dominates the PCA just because of its scale.
 ```{r prcomp}
 pizza_pca <- prcomp(pizza |> select(-brand, -id),
                     center = TRUE,
@@ -239,22 +240,29 @@ fviz_pca(pizza_pca_labelled, # pca object
 ### Manually
 Or we could do this manually. First we need to scale our data so that the scores and loadings are on the same scale.
 
-I can write a quick function to allow normalization.
+I can write a quick function to create a multiplier to scale the scores to the loadings. This will allow me to plot both on the same axes.
 ```{r}
-normalize <- function(x) return((x - min(x))/(max(x) - min(x)))
+mult <- min(max(abs(loadings$PC1)) / max(abs(scores$PC1)), max(abs(loadings$PC2)) / max(abs(scores$PC2)))
 ```
 
-Then I can normalize the scores using the scale function, since the loadings are already normalized.
+Then I can normalize the scores by multiplying them by this factor, maintaining the spread of PC1 and PC2.
 ```{r}
 scores_normalized <- scores |>
-  mutate(PC1_norm = scale(normalize(PC1), center = TRUE, scale = FALSE)) |>
-  mutate(PC2_norm = scale(normalize(PC2), center = TRUE, scale = FALSE)) |>
-  select(brand, PC1_norm, PC2_norm, everything()) # reorder 
+  mutate(PC1_norm = PC1*mult) |>
+  mutate(PC2_norm = PC2*mult) |>
+  select(brand, PC1_norm, PC2_norm) 
 ```
 
-How did it go? PC1_norm and PC2_norm should all now be between -1 and 1
+The axes are now relatively scaled.
 ```{r}
-head(scores_normalized) # looks good
+# look at first six rows
+head(scores_normalized)
+
+# range of PC1
+range(scores_normalized$PC1_norm)
+
+# range of PC2
+range(scores_normalized$PC2_norm)
 ```
 
 Now we can plot together the scores and loadings in one plot.
