@@ -34,6 +34,7 @@ library(plotly)
 ```
 
 
+
 ## How many rows and columns does the data have?
 
 ```{r message=FALSE, warning=FALSE, paged.print=FALSE}
@@ -44,13 +45,13 @@ dim(pig_micro)
 
 The data contains `r nrow(pig_micro)` rows and `r ncol(pig_micro)` columns
 
-## How many phyla does the data contains and how many columns represents metadata of the experiment?
+## How many phyla do the data contains and how many columns represents metadata of the experiment?
 
 ```{r}
 glimpse(pig_micro)
 ```
 
-The first 5 rows represents metadata:
+The first 5 columns contain metadata:
 
 -   `Sample_Name`
 -   `Pig`
@@ -60,12 +61,12 @@ The first 5 rows represents metadata:
 
 The remainder of the columns represent the different phyla level annotation. 
 
-## Computing the cumulative abundance for other phylum
+# Computing the cumulative abundance for other phylum
 
-### Create a new column with a new phyla assignation
+## Create a new column with a new phyla assignation
 
 Keep the phyla level when they are Firmicutes or Bacteroidetes,
-otherwise assign Phyla to "Other level".
+otherwise assign Phyla to "Other phyla".
 
 > Hint: You may need to pivot the data to evaluate the column names as
 > observations
@@ -96,12 +97,11 @@ pig_micro |>
     names_to = "Phyla") |> 
   mutate(Simplified_Phyla = case_when(Phyla == "Bacteroidetes" ~ Phyla,
                            Phyla == "Firmicutes" ~ Phyla,
-                      #    .default = "Other phyla")) |> # use this if you have a newer version of R  
-                           TRUE ~ "Other phyla")) |> 
+                           TRUE ~ "Other phyla")) |> # non Bacteriodetes and non Firmicutes are assigned to "Other phyla"
   head()
 ```
 
-### Compute the cumulative abundance by the new `Simplified_Phyla` levels that you created
+## Compute the cumulative abundance by the new `Simplified_Phyla` levels that you created
 
 We want to have a summary that has the relative abundance of each of the `Simplified_Phyla` for each pig.
 
@@ -116,12 +116,13 @@ pig_clean <- pig_micro |>
                                     true = Phyla, 
                                     false = "Other phyla")) |> 
   group_by(Sample_Name, Simplified_Phyla, Time_Point, Pig) |> 
-  summarise(Abundance = sum(Abundance)) 
+  summarise(Abundance = sum(Abundance), 
+            .groups = "drop") # since we don't need groups anymore 
 
 head(pig_clean)
 ```
 
-### Create the base bar plot with ggplot
+## Create the base bar plot with ggplot
 
 First some wrangling.
 ```{r}
@@ -130,22 +131,24 @@ unique(pig_clean$Time_Point)
 
 # make Time_Point a factor so the faceting goes Day 0, Day 7, Day 14
 # instead of putting Day 14 in the middle
-pig_clean$Time_Point <- as.factor(pig_clean$Time_Point)
-
 # set levels to be the order we want
 pig_clean$Time_Point <- factor(pig_clean$Time_Point,
                                levels = c("Day 0", "Day 7", "Day 14"))
+
+# check our levels
+levels(pig_clean$Time_Point)                               
 ```
 
 Then plot.
 ```{r}
 stack_barplot <- pig_clean |> 
-  ggplot(aes(x = as.numeric(Pig), y = Abundance, fill = Simplified_Phyla, 
-    # set text to specify hover test         
-             text = glue::glue("{Simplified_Phyla}: {round(Abundance, 3)*100}%"))) + 
+  ggplot(aes(x = Pig, y = Abundance, fill = Simplified_Phyla, 
+    # set text to specify hover text         
+             text = glue::glue("{Simplified_Phyla}: {round(Abundance*100, 1)}%"))) + 
   geom_col() +
-  scale_fill_brewer(palette = "GnBu") +
+  scale_fill_brewer(palette = "Dark2") + # a colorblind friendly palette
   facet_wrap(vars(Time_Point)) +
+  scale_y_continuous(labels = scales::percent_format()) +
   theme_classic() +
   labs(y = "Relative Abundance", 
        fill = "Phyla",
@@ -161,7 +164,8 @@ stack_barplot
 
 ```{r eval=FALSE, include=FALSE}
 ggsave(plot = stack_barplot,
-       filename = "img/updated_stacked_barplot.jpeg")
+       filename = "img/updated_stacked_barplot.jpeg",
+       width = 6, height = 4, units = "in")
 ```
 
 

@@ -8,12 +8,6 @@ format:
     toc-depth: 4
 ---
 
-
-# Goals of this Lecture
-
-* Get familiar with plotly
-* Discuss options for interactive plots
-
 # Introduction
 
 Interactive plots in R allows its users to engage with the data within a visualization instead of interpreting a static image. 

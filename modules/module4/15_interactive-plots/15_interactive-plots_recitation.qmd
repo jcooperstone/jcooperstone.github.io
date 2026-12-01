@@ -40,7 +40,7 @@ Hint: You may need to pivot the data to evaluate the column names as observation
 
 ### Compute the cumulative abundance by the new Phyla levels that you created
 
-### Create the bar plot in ggplot
+### Create the static bar plot using `ggplot()`
 
 ### Make your plot interactive
 
