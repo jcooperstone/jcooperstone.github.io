@@ -1,6 +1,6 @@
 ---
 title: "Interactive plots with `plotly` and `ggplotly`"
-author: "Daniel Quiroz"
+author: "Daniel Quiroz and Mia Scott"
 subtitle: "Week 15"
 format:
   html:
@@ -14,6 +14,19 @@ format:
 * Get familiar with plotly
 * Discuss options for interactive plots
 
+# Introduction
+
+Interactive plots in R allows its users to engage with the data within a visualization instead of interpreting a static image. 
+
+# Goals of this Lecture
+
+By the end of this lecture you should be able to:
+
+* Convert a `ggplot2` object into an interactive plot with `ggplotly()`
+* Customize what appears when a user hovers over the data
+* Recognize when `ggplotly()` does not translate your plot in the way you intended, and fix it
+* Save an interactive plot as a standalone `.html` file
+* Decide when an interactive plot helps your audience and when a static one is better
 
 # What is `plotly`?
 
@@ -21,7 +34,7 @@ format:
 "`plotly` is an R package for creating interactive web-based graphs via the
 open source JavaScript graphing library plotly.js."
 
-We are going to explore `plotly` as a `ggplot2` extension that will allow as
+We are going to explore `plotly` as a `ggplot2` extension that will allow us
 to create interactive plots from ggplot2 objects.
 
 ```{r echo=FALSE}
@@ -32,7 +45,7 @@ Logo retrieved from [Plotly website:](https://plotly.com/r/getting-started/)
 
 # Why use plotly?
 
-Plotly is one the most popular platforms to create interactive plots. It is 
+Plotly is one of the most popular platforms to create interactive plots. It is 
 well maintained, clearly documented, very beautiful, and easily integrated into `ggplot2`.
 
 ## Installing `plotly`
@@ -71,6 +84,21 @@ ggplotly(
 Now, we are going to explore using plotly on ggplot objects using
 [`ggplotly()`](https://www.rdocumentation.org/packages/plotly/versions/4.10.0/topics/ggplotly).
 
+You do not need to memorize these arguments. The two we will use today are:
+
+* `p`: the ggplot object to convert (the first argument, so it works with the pipe)
+* `tooltip`: which aesthetics appear in the hover label (default `"all"`)
+
+::: {.callout-important}
+## Key idea: `ggplotly()` translates, it does not copy
+
+`ggplotly()` rebuilds your plot as a plotly.js figure. Most of the time the
+result looks the same, but some ggplot2 arguments are interpreted differently
+or ignored. We will see one such case in the boxplot section. When an
+interactive plot looks wrong, compare it to the static ggplot first to find out
+whether the problem is in your ggplot code or in the translation.
+:::
+
 # Scatter plots
 
 ```{r loding libraries, message=FALSE, warning=FALSE, paged.print=FALSE}
@@ -80,16 +108,20 @@ library(tidyverse)
 library(plotly)
 library(ggsci) # for color palettes
 library(htmlwidgets) # for saving interactive plots
+library(glue)
 ```
 
 
 ## Basic scatter plot
 
+First, let's make a static plot. `palmerpenguins::penguins` has a few missing values, so `ggplot2` will warn
+that it removed rows; that is expected.
+
 ```{r scaterplot, warning=FALSE, paged.print=FALSE, message=FALSE,fig.alt="Palmer pengui body mass by bill lenght"}
 ggpenguins <- palmerpenguins::penguins |> 
 # note that x is the default first argument and y is the second
 # and this works even though we haven't said this explicitly
-  ggplot(aes(bill_length_mm, body_mass_g, color = species )) + 
+  ggplot(aes(bill_length_mm, body_mass_g, color = species)) + 
   geom_point() + 
   scale_color_d3() + # from ggsci
   theme_bw() +
@@ -101,15 +133,16 @@ ggpenguins <- palmerpenguins::penguins |>
 ggpenguins
 ```
 
-
+Now the same plot made interactive with one function call.
 
 Things you can do with an interactive plot:
 
-* Zoom in and out
+* Hover over a point to see its values
+* Zoom in and out (click and drag to zoom; double-click to reset)
 * Turn off groups (click on the legend)
 * Download plot as a `.png` (click the camera)
 
-```{r ggplotly scatter}
+```{r ggplotly-scatter, warning=FALSE, fig.alt="Interactive scatter plot of Palmer penguin body mass by bill length, colored by species"}
 ggplotly(ggpenguins)
 ```
 
@@ -128,10 +161,10 @@ In this case we are going to explore a new library `ggfortify` that accepts
 After you perform PCA analysis, you can use `autoplot()` to create a ggplot2 
 object for using in the `ggplotly()` function.
 
-```{r pca, fig.alt="Scores plot of iris data"}
+```{r pca, fig.alt="Interactive PCA scores plot of the iris data, colored by species"}
 df <- iris[1:4] # Extract numeric variables
 
-pca_res <- prcomp(df, scale = TRUE) # Run PCA
+pca_res <- prcomp(df, scale. = TRUE) # Run PCA
 
 p <- autoplot(pca_res, data = iris, colour = 'Species') + # PCA autoplot
   scale_color_d3() +
@@ -140,6 +173,9 @@ p <- autoplot(pca_res, data = iris, colour = 'Species') + # PCA autoplot
 ggplotly(p)
 ```
 
+Note: the `prcomp()` argument is `scale.` (with a period). `scale = TRUE` works
+only because R partially matches argument names; using the full name avoids
+surprises.
 
 # Distribution plots
 
@@ -147,17 +183,79 @@ ggplotly(p)
 
 Data used here is `midwest` from `ggplot2` which contains demographic information from census data collected in the 2000 US census. The variable `percollege` includes what percentage of the respondents are college educated.
 
-```{r boxplot, fig.alt= "Percentage of college educated respondents"}
-boxplot <- ggplot(midwest, aes(x = state, y = percollege, color = state) ) + 
+A boxplot hides the individual observations, so it is common to overlay the raw
+points with `geom_jitter()`. Let's try that.
+
+```{r boxplot-naive, fig.alt="Interactive boxplots of percent college educated by state, with every county overlaid as a point; outliers appear twice"}
+boxplot <- ggplot(midwest, aes(x = state, y = percollege, color = state)) +
   geom_boxplot() +
+  geom_jitter(width = 0.2, # jitter vertically only and within box
+              height = 0) + # no horizontal jitter 
   scale_color_d3() +
-  theme_bw() + 
+  theme_bw() +
   coord_flip() +
   labs(title = "Percentage of college educated respondents")
 
 ggplotly(boxplot)
 ```
 
+Two details in `geom_jitter()` matter:
+
+* `width = 0.2` keeps points inside their own box. The default spreads points
+  across 40% of the gap between categories, which can overlap neighbors.
+* `height = 0` stops *vertical* jitter. Here the y-axis is a real measurement
+  (`percollege`), and vertical jitter would change the plotted values, so the
+  hover text would report numbers that are not in the data.
+
+We have a problem, though: the outliers are plotted twice, once by
+`geom_boxplot()` and once by `geom_jitter()`.
+
+### Attempt 1: `outlier.shape = NA`
+
+In plain `ggplot2` the standard fix is to hide the boxplot's outliers:
+
+```{r boxplot-static, fig.alt="Static boxplots of percent college educated by state with each county overlaid as a jittered point"}
+boxplot_fixed <- ggplot(midwest, aes(x = state, y = percollege, color = state)) +
+  geom_boxplot(outlier.shape = NA) + # hide the boxplot's outlier points
+  geom_jitter(width = 0.2, height = 0) +
+  scale_color_d3() +
+  theme_bw() +
+  coord_flip() +
+  labs(title = "Percentage of college educated respondents")
+
+boxplot_fixed # static: whiskers are 1.5 x IQR
+```
+
+That works in the static plot. Now convert it:
+
+```{r boxplot-wide-whiskers, fig.alt="Interactive boxplots whose whiskers extend to the minimum and maximum values"}
+ggplotly(boxplot_fixed) # whiskers now reach the min and max
+```
+
+The whiskers are much wider. This is the "translation" problem from earlier.
+`ggplotly()` does not send plotly the whiskers that ggplot2 computed. It sends
+the raw data and lets plotly.js draw the boxes. When `outlier.shape = NA`, it
+tells plotly not to show points at all (`boxpoints = FALSE`), and with that
+setting plotly.js draws whiskers out to the data minimum and maximum.
+
+### Attempt 2: hide the outliers in plotly instead
+
+Keep the ggplot code at its defaults so plotly keeps `boxpoints = "outliers"`
+(i.e., whiskers stay at 1.5 x IQR), then make plotly's outlier markers invisible with `style()`. `geom_jitter()` still draws every point.
+
+```{r boxplot-final, fig.alt="Interactive boxplots of percent college educated by state with whiskers at 1.5 times the IQR and each county shown once as a jittered point"}
+# the number of boxplot traces is the number of states
+# traces is more resolved than a geom
+# kind of like a geom for each "state" in this case
+n_states <- n_distinct(midwest$state)
+
+ggplotly(boxplot) |>
+  style(boxpoints = "outliers",                    # keep plotly's default whiskers
+        marker = list(opacity = 0, size = 0),      # but hide its outlier markers
+        traces = seq_len(n_states))                # boxplot traces come first
+```
+
+`style()` modifies traces after the conversion. The boxplot traces come first (one per state because of `color = state`), followed by the jitter traces, so `traces = seq_len(n_states)` touches only the boxes.
 
 ## Barplots
 
@@ -167,7 +265,7 @@ stack_barplot <- ggplot(mpg, aes(x = class))   +
   geom_bar(aes(fill = drv)) + 
   scale_fill_d3() + 
   theme_bw() +
-  labs(title = "Class of cars in the mpg datase")
+  labs(title = "Class of cars in the mpg dataset")
 
 ggplotly(stack_barplot)
 ```
@@ -177,40 +275,64 @@ ggplotly(stack_barplot)
 
 ## Tooltip
 
-Tooltip is an argument that controls the text that is shown when you hover 
+`tooltip` is an argument that controls the text that is shown when you hover 
 the mouse over data. By default, all `aes` mapping variables are shown. You can 
 modify the order and the variables that are shown in the tooltip.
 
 In the penguins data we have more variables that may want to include in the
 text shown in our plotly plot such as sex and island. 
 
-```{r}
-# dt[seq(10),] subset the ten first row and then use glimpse to shorten the output
-glimpse(palmerpenguins::penguins[seq(10), ]) 
+```{r glimpse-penguins}
+# glimpse() the first ten rows to keep the output short
+glimpse(palmerpenguins::penguins[seq(10), ])
 ```
 
-```{r}
+
+Here is the plot with the default tooltip. Notice that it shows only the
+variables mapped in `aes()`.
+
+```{r default-tooltip, warning=FALSE, fig.alt="Interactive penguin scatter plot with the default tooltip"}
 ggplotly(ggpenguins)
 ```
 
 
-> "colour" is required and "color" is not supported in ggplotly()
+> "colour" is required and "color" is not supported in the `tooltip` of `ggplotly()` for some unknown reason even though `color` works inside `aes()`.
 
-```{r}
+```{r custom-tooltip, warning=FALSE, fig.alt="Interactive penguin scatter plot whose tooltip shows species, sex, and island"}
+ggpenguins <- palmerpenguins::penguins |>
+# note that x is the default first argument and y is the second
+# and this works even though we haven't said this explicitly  
+  ggplot(aes(bill_length_mm, body_mass_g, color = species,
+             text = glue("Sex: {sex}
+                          Island: {island}"))) +
+  geom_point() +
+  scale_color_d3() + # from ggsci
+  theme_bw() +
+  labs(x = "Bill length, in mm",
+       y = "Body mass, in g",
+       color = "Species",
+       title = "Palmer penguin body mass by bill length")
+
 ggplotly(ggpenguins,
-         tooltip = "colour")
-```
+         tooltip = c("colour", "text"))
+```         
 
+
+::: {.callout-tip}
+## What makes a good hover label
+
+We have talked about how to chagne hover text but not what you should show. What would be good to have in a hover label? What would not be good?
+:::
 
 ## Changing hover details
 
 You might not like the default hover text aesthetics, and can change them!
 You can do this using style and layout and adding these
-functions using the pipe (`|>` or `|>`).
+functions using the pipe (`%>%` or `|>`).
 
 Code taken from [OSU's Code Club](https://biodash.github.io/codeclub/s02e12_plotly/)
 
-```{r}
+```{r hover-style, warning=FALSE, fig.alt="Interactive penguin scatter plot with a dark purple hover label and white text"}
 # setting fonts for the plot
 font <- list(
   family = "Arial",
@@ -221,13 +343,18 @@ font <- list(
 label <- list(
   bgcolor = "#3d1b40",
   bordercolor = "transparent",
-  font = font) # we can do this bc we already set font
+  font = font) # we can reuse font because we already defined it
 
 # amending our ggplotly call to include new fonts and hover label specs
-ggplotly(ggpenguins, tooltip = "colour") |>
+ggplotly(ggpenguins, tooltip = c("colour", "text")) |>
   style(hoverlabel = label) |>
   layout(font = font)
 ```
+
+Two functions, two jobs: `style()` changes properties of the *traces* (the data
+layers, such as `hoverlabel`), and `layout()` changes the *whole figure* (such as
+the global `font`). Note that `layout(font = font)` also changes the axis and
+legend text, not only the hover label.
 
 # Saving `ggplotly()` objects
 
@@ -243,12 +370,12 @@ or save your plot to an `.html` file.
 You can export your interactive plots by using the [`saveWidget()`](https://www.rdocumentation.org/packages/htmlwidgets/versions/1.6.4/topics/saveWidget) function from
 the package `htmlwidgets`. If you do not have this package, you can install it by:
 
-```{r include=TRUE, eval=FALSE}
+```{r install-htmlwidgets, include=TRUE, eval=FALSE}
 install.packages("htmlwidgets")
 ```
 
 Now we can create an ggplotly object to save, and then save it as a standalone `.html`. Remember this will save only your plot, not your whole RMarkdown.
-```{r eval=FALSE, include=TRUE}
+```{r save-widget, eval=FALSE, include=TRUE}
 # assign ggplotly plot to an object
 ggplotly_to_save <- ggplotly(ggpenguins, tooltip = "colour") |>
   style(hoverlabel = label) |>
@@ -258,6 +385,14 @@ ggplotly_to_save <- ggplotly(ggpenguins, tooltip = "colour") |>
 saveWidget(widget = ggplotly_to_save,
            file = "ggplotlying.html")
 ```
+
+The file is saved in your working directory. Open it in a browser to check that
+the interactivity survived.
+
+::: {.callout-tip}
+## When to go old school (i.e., static)
+When might you not want to use an interactive plot? 
+:::
 
 ## Helpful resources
 
