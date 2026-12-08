@@ -23,7 +23,7 @@ The goal of this recitation is to replicate the following plot, which
 expresses the relationship between the Bacteroidetes and Firmicutes
 while the rest of the Phyla levels were assigned to *others*.
 
-```{r echo=FALSE, fig.align='center', fig.height=4, fig.width=4}
+```{r echo=FALSE, fig.align='center', fig.height=4, fig.width=4, fig.alt='Bacteroidetes and Firmicutes abundance in pigs'}
 knitr::include_graphics("img/updated_stacked_barplot.jpeg")
 ```
 
@@ -33,9 +33,7 @@ library(tidyverse)
 library(plotly)
 ```
 
-
-
-## How many rows and columns does the data have?
+## How many rows and columns do the data have?
 
 ```{r message=FALSE, warning=FALSE, paged.print=FALSE}
 pig_micro <- read_csv("data/Phyla_RelAbund_Final_Filtered_WithMetadata.csv")
